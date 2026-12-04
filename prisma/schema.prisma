@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                BigInt    @id @default(autoincrement())
+  username          String    @unique @db.VarChar(30)
+  email             String    @unique
+  passwordHash      String?   @map("password_hash")
+  fullName          String?   @map("full_name")
+  bio               String?
+  avatarUrl         String?   @map("avatar_url")
+  birthDate         DateTime? @map("birth_date")
+  isVerified        Boolean   @default(false) @map("is_verified")
+  isPrivate         Boolean   @default(false) @map("is_private")
+  followerCount     Int       @default(0) @map("follower_count")
+  followingCount    Int       @default(0) @map("following_count")
+  postCount         Int       @default(0) @map("post_count")
+  termsAcceptedAt   DateTime? @map("terms_accepted_at")
+  privacyAcceptedAt DateTime? @map("privacy_accepted_at")
+  deletedAt         DateTime? @map("deleted_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  posts             Post[]
+  likes             Like[]
+  reports           Report[]  @relation("Reporter")
+  followers         Follow[]  @relation("Following")
+  following         Follow[]  @relation("Follower")
+
+  @@map("users")
+}
+
+model Post {
+  id            BigInt    @id @default(autoincrement())
+  userId        BigInt    @map("user_id")
+  content       String?
+  mediaUrls     String[]  @map("media_urls")
+  likeCount     Int       @default(0) @map("like_count")
+  replyCount    Int       @default(0) @map("reply_count")
+  repostCount   Int       @default(0) @map("repost_count")
+  isSensitive   Boolean   @default(false) @map("is_sensitive")
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user          User      @relation(fields: [userId], references: [id])
+  likes         Like[]
+  reports       Report[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("posts")
+}
+
+model Report {
+  id          BigInt   @id @default(autoincrement())
+  reporterId  BigInt   @map("reporter_id")
+  postId      BigInt?  @map("post_id")
+  userId      BigInt?  @map("user_id")
+  reason      String   @db.VarChar(50)
+  details     String?
+  status      String   @default("pending") @db.VarChar(20)
+  createdAt   DateTime @default(now()) @map("created_at")
+  resolvedAt  DateTime? @map("resolved_at")
+
+  reporter    User     @relation("Reporter", fields: [reporterId], references: [id])
+  post        Post?    @relation(fields: [postId], references: [id])
+
+  @@map("reports")
+}
+
+model Follow {
+  followerId  BigInt   @map("follower_id")
+  followingId BigInt   @map("following_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@map("follows")
+}
+
+model Like {
+  userId    BigInt   @map("user_id")
+  postId    BigInt   @map("post_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@map("likes")
+}
+
+model Notification {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt   @map("user_id")
+  actorId   BigInt?  @map("actor_id")
+  postId    BigInt?  @map("post_id")
+  type      String   @db.VarChar(30)
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@map("notifications")
+}
